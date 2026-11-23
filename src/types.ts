@@ -22,6 +22,23 @@ export type StudyNodeData = {
 export type StudyNode = Node<StudyNodeData, 'study'>;
 export type StudyEdge = Edge;
 
+export type MemoryRating = 'again' | 'hard' | 'good' | 'easy';
+
+export type MemoryCard = {
+  id: string;
+  sourceNodeId?: string;
+  front: string;
+  back: string;
+  createdAt: string;
+  dueAt: string;
+  intervalDays: number;
+  easeFactor: number;
+  repetitions: number;
+  lapses: number;
+  lastReviewedAt?: string;
+  lastRating?: MemoryRating;
+};
+
 export type StudyMapFile = {
   schemaVersion: 1;
   title: string;
@@ -29,6 +46,7 @@ export type StudyMapFile = {
   nodes: StudyNode[];
   edges: StudyEdge[];
   sourceDocument?: string;
+  flashcards?: MemoryCard[];
 };
 
 export type CategoryMeta = {
