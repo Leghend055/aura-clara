@@ -3,7 +3,7 @@ import {
   ArrowDownRight, ArrowRight, BookOpen, CheckCircle2, ChevronDown, CircleHelp, Download,
   ExternalLink, Headphones, Layers3, ListTree, Maximize2, Network, Plus, Search, Settings2,
   Target, X, ZoomIn, ZoomOut, RotateCcw, BrainCircuit, BookMarked, Info, Palette, Pencil, Check, Sparkles,
-  LayoutGrid, Clock, ArrowUpRight, GraduationCap, FileText, ChevronLeft, ChevronRight, Lightbulb, LogOut, Cloud, LoaderCircle, UserRound,
+  LayoutGrid, Clock, ArrowUpRight, GraduationCap, FileText, ChevronLeft, ChevronRight, Lightbulb, LogOut, Cloud, LoaderCircle, UserRound, Timer,
 } from 'lucide-react';
 import {
   Background, BackgroundVariant, Controls, MiniMap, Panel, ReactFlow, ReactFlowProvider,
@@ -13,7 +13,7 @@ import type { NodeMouseHandler } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import * as pdfjs from 'pdfjs-dist';
-import type { MemoryCard, StudyEdge, StudyMapFile, StudyNode, StudyNodeData, TutorMessage } from './types';
+import type { FocusSession, MemoryCard, StudyEdge, StudyMapFile, StudyNode, StudyNodeData, TutorMessage } from './types';
 import { categories } from './data/initialMap';
 import StudyNodeCard from './components/StudyNode';
 import CreatorModal from './components/CreatorModal';
@@ -29,13 +29,15 @@ import MemoryView from './components/MemoryView';
 import { createMemoryCard, createMemoryCardsFromNodes, parseMemoryCards } from './lib/memory';
 import TutorView from './components/TutorView';
 import { askAuraTutor, parseTutorMessages } from './lib/aiTutor';
+import FocusView from './components/FocusView';
+import { parseFocusSessions } from './lib/focus';
 
 pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 const nodeTypes = { study: StudyNodeCard };
-type Tab = 'Mapa' | 'Lectura' | 'Repasar' | 'Memoria' | 'Tutor' | 'Fuentes';
+type Tab = 'Mapa' | 'Lectura' | 'Repasar' | 'Memoria' | 'Tutor' | 'Focus' | 'Fuentes';
 
-type StudyWorkspace = { id: string; title: string; nodes: StudyNode[]; edges: StudyEdge[]; sourceDocument?: string; flashcards: MemoryCard[]; tutorMessages?: TutorMessage[]; updatedAt: string };
+type StudyWorkspace = { id: string; title: string; nodes: StudyNode[]; edges: StudyEdge[]; sourceDocument?: string; flashcards: MemoryCard[]; tutorMessages?: TutorMessage[]; focusSessions?: FocusSession[]; updatedAt: string };
 type AppView = 'spaces' | 'study';
 type ThemeName = 'crema' | 'lavanda' | 'menta' | 'cielo' | 'rosa' | 'obsidiana' | 'grafito' | 'aurora' | 'medianoche' | 'papel' | 'boceto';
 
@@ -71,7 +73,7 @@ function readStoredWorkspaces(): StudyWorkspace[] {
             if (!item || typeof item !== 'object') return [];
             const candidate = item as Partial<StudyWorkspace>;
             const parsed = parseStudyMapFile({ schemaVersion: 1, title: candidate.title, exportedAt: candidate.updatedAt, nodes: candidate.nodes, edges: candidate.edges, sourceDocument: candidate.sourceDocument });
-            return [{ id: typeof candidate.id === 'string' ? candidate.id : `recovered-${index}`, title: parsed.title, nodes: parsed.nodes, edges: parsed.edges, sourceDocument: parsed.sourceDocument ?? '', flashcards: parseMemoryCards((candidate as Partial<StudyWorkspace>).flashcards), tutorMessages: parseTutorMessages((candidate as Partial<StudyWorkspace>).tutorMessages), updatedAt: typeof candidate.updatedAt === 'string' ? candidate.updatedAt : parsed.exportedAt }];
+            return [{ id: typeof candidate.id === 'string' ? candidate.id : `recovered-${index}`, title: parsed.title, nodes: parsed.nodes, edges: parsed.edges, sourceDocument: parsed.sourceDocument ?? '', flashcards: parseMemoryCards((candidate as Partial<StudyWorkspace>).flashcards), tutorMessages: parseTutorMessages((candidate as Partial<StudyWorkspace>).tutorMessages), focusSessions: parseFocusSessions((candidate as Partial<StudyWorkspace>).focusSessions), updatedAt: typeof candidate.updatedAt === 'string' ? candidate.updatedAt : parsed.exportedAt }];
           } catch { return []; }
         });
       }
@@ -80,7 +82,7 @@ function readStoredWorkspaces(): StudyWorkspace[] {
     const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
     if (legacy) {
       const parsed = parseStudyMapFile(JSON.parse(legacy));
-      return [{ id: 'migrated-main-space', title: parsed.title, nodes: parsed.nodes, edges: parsed.edges, sourceDocument: parsed.sourceDocument ?? '', flashcards: [], updatedAt: parsed.exportedAt ?? new Date().toISOString() }];
+      return [{ id: 'migrated-main-space', title: parsed.title, nodes: parsed.nodes, edges: parsed.edges, sourceDocument: parsed.sourceDocument ?? '', flashcards: [], tutorMessages: [], focusSessions: [], updatedAt: parsed.exportedAt ?? new Date().toISOString() }];
     }
   } catch { /* El inicio permanece disponible aunque el almacenamiento local esté bloqueado. */ }
   return [];
@@ -145,6 +147,7 @@ function Dashboard() {
   const activeWorkspace = workspaces.find((workspace) => workspace.id === currentWorkspaceId);
   const memoryCards = activeWorkspace?.flashcards ?? [];
   const tutorMessages = activeWorkspace?.tutorMessages ?? [];
+  const focusSessions = activeWorkspace?.focusSessions ?? [];
   const tutorContext = useMemo(() => {
     const outline = nodes.filter((node) => node.data.kind !== 'root').map((node) => `${node.data.title}\n${node.data.description}\n${node.data.summary.join('\n')}`).join('\n\n');
     const original = sourceDocument.trim();
@@ -204,9 +207,9 @@ function Dashboard() {
         .order('updated_at', { ascending: false });
       if (error) throw error;
       const loaded: StudyWorkspace[] = (data ?? []).flatMap((row: { id: string; title: string; map_data: unknown; updated_at: string }) => {
-        const value = row.map_data as { nodes?: StudyNode[]; edges?: StudyEdge[]; sourceDocument?: string; flashcards?: unknown; tutorMessages?: unknown } | null;
+        const value = row.map_data as { nodes?: StudyNode[]; edges?: StudyEdge[]; sourceDocument?: string; flashcards?: unknown; tutorMessages?: unknown; focusSessions?: unknown } | null;
         if (!value || !Array.isArray(value.nodes) || !Array.isArray(value.edges)) return [];
-        return [{ id: row.id, title: row.title, nodes: value.nodes, edges: value.edges, sourceDocument: typeof value.sourceDocument === 'string' ? value.sourceDocument : '', flashcards: parseMemoryCards(value.flashcards), tutorMessages: parseTutorMessages(value.tutorMessages), updatedAt: row.updated_at }];
+        return [{ id: row.id, title: row.title, nodes: value.nodes, edges: value.edges, sourceDocument: typeof value.sourceDocument === 'string' ? value.sourceDocument : '', flashcards: parseMemoryCards(value.flashcards), tutorMessages: parseTutorMessages(value.tutorMessages), focusSessions: parseFocusSessions(value.focusSessions), updatedAt: row.updated_at }];
       });
       if (!cancelled) { setWorkspaces(loaded); setCloudReady(true); }
     })().catch((error: unknown) => {
@@ -227,7 +230,7 @@ function Dashboard() {
         user_id: user.id,
         id: workspace.id,
         title: workspace.title || 'Nuevo tema de estudio',
-        map_data: { schemaVersion: 1, nodes: workspace.nodes, edges: workspace.edges, sourceDocument: workspace.sourceDocument ?? '', flashcards: workspace.flashcards ?? [], tutorMessages: workspace.tutorMessages ?? [] },
+        map_data: { schemaVersion: 1, nodes: workspace.nodes, edges: workspace.edges, sourceDocument: workspace.sourceDocument ?? '', flashcards: workspace.flashcards ?? [], tutorMessages: workspace.tutorMessages ?? [], focusSessions: workspace.focusSessions ?? [] },
         updated_at: workspace.updatedAt || new Date().toISOString(),
       }));
       void client.from('study_maps').upsert(rows, { onConflict: 'user_id,id' }).then(({ error }) => {
@@ -380,7 +383,7 @@ function Dashboard() {
       }
     }
     const workspaceId = makeWorkspaceId();
-    const freshWorkspace: StudyWorkspace = { id: workspaceId, title: newTitle, nodes: generated.nodes, edges: generated.edges, sourceDocument: content, flashcards: [], tutorMessages: [], updatedAt: new Date().toISOString() };
+    const freshWorkspace: StudyWorkspace = { id: workspaceId, title: newTitle, nodes: generated.nodes, edges: generated.edges, sourceDocument: content, flashcards: [], tutorMessages: [], focusSessions: [], updatedAt: new Date().toISOString() };
     setWorkspaces((current) => [...current, freshWorkspace]);
     setCurrentWorkspaceId(workspaceId);
     setMobilePanel('none');
@@ -404,7 +407,7 @@ function Dashboard() {
 
   const importMapFromFile = useCallback((mapFile: StudyMapFile) => {
     const workspaceId = makeWorkspaceId();
-    const importedWorkspace: StudyWorkspace = { id: workspaceId, title: mapFile.title, nodes: mapFile.nodes, edges: mapFile.edges, sourceDocument: mapFile.sourceDocument ?? '', flashcards: parseMemoryCards(mapFile.flashcards), tutorMessages: [], updatedAt: new Date().toISOString() };
+    const importedWorkspace: StudyWorkspace = { id: workspaceId, title: mapFile.title, nodes: mapFile.nodes, edges: mapFile.edges, sourceDocument: mapFile.sourceDocument ?? '', flashcards: parseMemoryCards(mapFile.flashcards), tutorMessages: [], focusSessions: parseFocusSessions(mapFile.focusSessions), updatedAt: new Date().toISOString() };
     setWorkspaces((current) => [...current, importedWorkspace]);
     setCurrentWorkspaceId(workspaceId);
     setCurrentView('study');
@@ -498,7 +501,7 @@ function Dashboard() {
 
   const exportMap = useCallback(() => {
     if (!nodes.length) { setToast('Crea o importa un mapa antes de exportarlo.'); return; }
-    const file = makeStudyMapFile(title || 'Nuevo tema de estudio', nodes, edges, sourceDocument, memoryCards);
+    const file = makeStudyMapFile(title || 'Nuevo tema de estudio', nodes, edges, sourceDocument, memoryCards, focusSessions);
     const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
@@ -507,7 +510,7 @@ function Dashboard() {
     anchor.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     setToast('Mapa exportado en formato JSON.');
-  }, [edges, memoryCards, nodes, sourceDocument, title]);
+  }, [edges, focusSessions, memoryCards, nodes, sourceDocument, title]);
 
   const saveTitle = useCallback(() => {
     const nextTitle = titleDraft.trim() || 'Nuevo tema de estudio';
@@ -563,6 +566,13 @@ function Dashboard() {
     } finally { setTutorLoading(false); }
   }, [activeWorkspace, cloudEnabled, currentWorkspaceId, title, tutorContext, user?.id]);
 
+  const saveFocusSession = useCallback((session: FocusSession) => {
+    if (!currentWorkspaceId) return;
+    setWorkspaces((current) => current.map((workspace) => workspace.id === currentWorkspaceId
+      ? { ...workspace, focusSessions: [...(workspace.focusSessions ?? []), session].slice(-250), updatedAt: new Date().toISOString() }
+      : workspace));
+  }, [currentWorkspaceId]);
+
   const clearTutorConversation = useCallback(() => {
     if (!currentWorkspaceId || !window.confirm('¿Limpiar la conversación de Aura AI de este espacio?')) return;
     setWorkspaces((current) => current.map((workspace) => workspace.id === currentWorkspaceId ? { ...workspace, tutorMessages: [], updatedAt: new Date().toISOString() } : workspace));
@@ -571,7 +581,7 @@ function Dashboard() {
   if (cloudEnabled && !cloudReady) return <div className="cloud-loading-screen"><div className="auth-spinner-wrap"><LoaderCircle className="auth-spinner" size={26}/></div><h2>Sincronizando tus espacios</h2><p>Estamos cargando tus mapas privados.</p></div>;
 
   return (
-    <div className={`app-shell ${currentView === 'study' ? 'app-shell-study-view' : ''} ${currentView === 'study' && tab === 'Mapa' ? 'app-shell-map-view' : ''} ${currentView === 'study' && tab === 'Memoria' ? 'app-shell-memory-view' : ''} ${currentView === 'study' && tab === 'Tutor' ? 'app-shell-tutor-view' : ''}`} data-theme={theme}>
+    <div className={`app-shell ${currentView === 'study' ? 'app-shell-study-view' : ''} ${currentView === 'study' && tab === 'Mapa' ? 'app-shell-map-view' : ''} ${currentView === 'study' && tab === 'Memoria' ? 'app-shell-memory-view' : ''} ${currentView === 'study' && tab === 'Tutor' ? 'app-shell-tutor-view' : ''} ${currentView === 'study' && tab === 'Focus' ? 'app-shell-focus-view' : ''}`} data-theme={theme}>
       {currentView === 'spaces' ? (
         <SpacesDashboard
           workspaces={workspaces}
@@ -619,7 +629,7 @@ function Dashboard() {
         <div className="header-lower-row">
           <nav className="main-nav" aria-label="Secciones del espacio de estudio">
             {([
-              { name: 'Mapa', icon: Network }, { name: 'Lectura', icon: BookOpen }, { name: 'Repasar', icon: CircleHelp }, { name: 'Memoria', icon: BrainCircuit }, { name: 'Tutor', icon: Sparkles }, { name: 'Fuentes', icon: BookMarked },
+              { name: 'Mapa', icon: Network }, { name: 'Lectura', icon: BookOpen }, { name: 'Repasar', icon: CircleHelp }, { name: 'Memoria', icon: BrainCircuit }, { name: 'Tutor', icon: Sparkles }, { name: 'Focus', icon: Timer }, { name: 'Fuentes', icon: BookMarked },
             ] as const).map(({ name, icon: Icon }) => (
               <button key={name} className={`nav-tab ${tab === name ? 'nav-tab-active' : ''}`} onClick={() => chooseTab(name)}><Icon size={16} strokeWidth={1.8} />{name}{tab === name && <span className="nav-tab-dot" />}</button>
             ))}
@@ -640,7 +650,7 @@ function Dashboard() {
         <div className="workspace-status"><span className="saved-dot" /> {nodes.length ? (cloudEnabled ? 'Sincronización en la nube activa' : 'Guardado localmente') : 'Espacio vacío'} <span className="status-divider" /> <span>{completionPercentage}% completado</span></div>
       </div>
 
-      <main className={`workspace-grid ${tab === 'Memoria' ? 'workspace-grid-memory' : ''} ${tab === 'Tutor' ? 'workspace-grid-tutor' : ''} ${mobilePanel !== 'none' ? `mobile-panel-${mobilePanel}-open` : ''}`}>
+      <main className={`workspace-grid ${tab === 'Memoria' ? 'workspace-grid-memory' : ''} ${tab === 'Tutor' ? 'workspace-grid-tutor' : ''} ${tab === 'Focus' ? 'workspace-grid-focus' : ''} ${mobilePanel !== 'none' ? `mobile-panel-${mobilePanel}-open` : ''}`}>
         {mobilePanel !== 'none' && <button className="mobile-panel-backdrop" type="button" onClick={() => setMobilePanel('none')} aria-label="Cerrar panel" />}
         <aside className="explorer-panel">
           <div className="panel-section-title"><div className="panel-title-icon"><ListTree size={17} /></div><div><h2>Tu recorrido</h2><p>Explorador de conceptos</p></div><button className="icon-button panel-settings" title="Opciones del recorrido" onClick={() => setToast('Consejo: selecciona una rama para explorar sus conceptos.')}><Settings2 size={16} /></button><button className="icon-button mobile-sheet-close" type="button" title="Cerrar explorador" aria-label="Cerrar explorador" onClick={() => setMobilePanel('none')}><X size={17} /></button></div>
@@ -756,6 +766,9 @@ function Dashboard() {
           {tab === 'Memoria' && <MemoryView title={title} cards={memoryCards} onGenerate={generateMemoryDeck} onCreate={addMemoryCard} onUpdate={updateMemoryCard} onDelete={deleteMemoryCard} />}
           {tab === 'Tutor' && <TutorView title={title} messages={tutorMessages} contextWords={tutorContextWords} loading={tutorLoading} cloudEnabled={cloudEnabled && Boolean(user)} onSend={handleTutorSend} onClear={clearTutorConversation} />}
           {tab === 'Fuentes' && <SourcesView nodes={nodes} />}
+          <div className={`focus-view-host ${tab === 'Focus' ? 'focus-view-host-active' : 'focus-view-host-hidden'}`} aria-hidden={tab !== 'Focus'}>
+            {currentWorkspaceId && <FocusView key={currentWorkspaceId} workspaceId={currentWorkspaceId} workspaceTitle={title} sessions={focusSessions} onSessionComplete={saveFocusSession} />}
+          </div>
         </section>
 
         <DetailsPanel
@@ -782,6 +795,7 @@ function Dashboard() {
           { name: 'Repasar', icon: CircleHelp, label: 'Repasar' },
           { name: 'Memoria', icon: BrainCircuit, label: 'Memoria' },
           { name: 'Tutor', icon: Sparkles, label: 'Tutor' },
+          { name: 'Focus', icon: Timer, label: 'Focus' },
           { name: 'Fuentes', icon: BookMarked, label: 'Fuentes' },
         ] as const).map(({ name, icon: Icon, label }) => (
           <button

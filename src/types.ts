@@ -26,6 +26,17 @@ export type MemoryRating = 'again' | 'hard' | 'good' | 'easy';
 
 export type TutorBasis = 'material' | 'complementary' | 'not_in_material' | 'error';
 
+export type FocusAmbient = 'library' | 'rain' | 'forest' | 'space';
+
+export type FocusSession = {
+  id: string;
+  startedAt: string;
+  completedAt: string;
+  durationMinutes: number;
+  objective: string;
+  ambient: FocusAmbient;
+};
+
 export type TutorMessage = {
   id: string;
   role: 'user' | 'assistant';
@@ -57,6 +68,7 @@ export type StudyMapFile = {
   edges: StudyEdge[];
   sourceDocument?: string;
   flashcards?: MemoryCard[];
+  focusSessions?: FocusSession[];
 };
 
 export type CategoryMeta = {

@@ -1,7 +1,7 @@
-import type { MemoryCard, StudyEdge, StudyMapFile, StudyNode } from '../types';
+import type { FocusSession, MemoryCard, StudyEdge, StudyMapFile, StudyNode } from '../types';
 
-export function makeStudyMapFile(title: string, nodes: StudyNode[], edges: StudyEdge[], sourceDocument = '', flashcards: MemoryCard[] = []): StudyMapFile {
-  return { schemaVersion: 1, title, exportedAt: new Date().toISOString(), nodes, edges, ...(sourceDocument ? { sourceDocument } : {}), ...(flashcards.length ? { flashcards } : {}) };
+export function makeStudyMapFile(title: string, nodes: StudyNode[], edges: StudyEdge[], sourceDocument = '', flashcards: MemoryCard[] = [], focusSessions: FocusSession[] = []): StudyMapFile {
+  return { schemaVersion: 1, title, exportedAt: new Date().toISOString(), nodes, edges, ...(sourceDocument ? { sourceDocument } : {}), ...(flashcards.length ? { flashcards } : {}), ...(focusSessions.length ? { focusSessions } : {}) };
 }
 
 export function parseStudyMapFile(raw: unknown): StudyMapFile {
@@ -16,7 +16,7 @@ export function parseStudyMapFile(raw: unknown): StudyMapFile {
   if (!candidate.edges.every((edge) => edge && typeof edge.id === 'string' && typeof edge.source === 'string' && typeof edge.target === 'string')) {
     throw new Error('El JSON contiene conexiones no válidas.');
   }
-  return { schemaVersion: 1, title: candidate.title, exportedAt: candidate.exportedAt ?? new Date().toISOString(), nodes: candidate.nodes as StudyNode[], edges: candidate.edges as StudyEdge[], sourceDocument: typeof candidate.sourceDocument === 'string' ? candidate.sourceDocument : '', flashcards: Array.isArray(candidate.flashcards) ? candidate.flashcards as MemoryCard[] : [] };
+  return { schemaVersion: 1, title: candidate.title, exportedAt: candidate.exportedAt ?? new Date().toISOString(), nodes: candidate.nodes as StudyNode[], edges: candidate.edges as StudyEdge[], sourceDocument: typeof candidate.sourceDocument === 'string' ? candidate.sourceDocument : '', flashcards: Array.isArray(candidate.flashcards) ? candidate.flashcards as MemoryCard[] : [], focusSessions: Array.isArray(candidate.focusSessions) ? candidate.focusSessions as FocusSession[] : [] };
 }
 
 export function getOrderedRoute(nodes: StudyNode[]): StudyNode[] {
