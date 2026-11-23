@@ -24,6 +24,16 @@ export type StudyEdge = Edge;
 
 export type MemoryRating = 'again' | 'hard' | 'good' | 'easy';
 
+export type TutorBasis = 'material' | 'complementary' | 'not_in_material' | 'error';
+
+export type TutorMessage = {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  createdAt: string;
+  basis?: TutorBasis;
+};
+
 export type MemoryCard = {
   id: string;
   sourceNodeId?: string;
