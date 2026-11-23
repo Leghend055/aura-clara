@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowDownRight, ArrowRight, BookOpen, CheckCircle2, ChevronDown, CircleHelp, Download,
-  ExternalLink, Headphones, Layers3, ListTree, Maximize2, Network, Plus, Search, Settings2,
+  ExternalLink, Eye, Headphones, Layers3, ListTree, Maximize2, Network, Plus, Search, Settings2,
   Target, X, ZoomIn, ZoomOut, RotateCcw, BrainCircuit, BookMarked, Info, Palette, Pencil, Check, Sparkles,
   LayoutGrid, Clock, ArrowUpRight, GraduationCap, FileText, ChevronLeft, ChevronRight, Lightbulb, LogOut, Cloud, LoaderCircle, UserRound, Timer,
 } from 'lucide-react';
@@ -39,20 +39,32 @@ type Tab = 'Mapa' | 'Lectura' | 'Repasar' | 'Memoria' | 'Tutor' | 'Focus' | 'Fue
 
 type StudyWorkspace = { id: string; title: string; nodes: StudyNode[]; edges: StudyEdge[]; sourceDocument?: string; flashcards: MemoryCard[]; tutorMessages?: TutorMessage[]; focusSessions?: FocusSession[]; updatedAt: string };
 type AppView = 'spaces' | 'study';
-type ThemeName = 'crema' | 'lavanda' | 'menta' | 'cielo' | 'rosa' | 'obsidiana' | 'grafito' | 'aurora' | 'medianoche' | 'papel' | 'boceto';
+type ThemeName = 'crema' | 'lavanda' | 'menta' | 'cielo' | 'rosa' | 'obsidiana' | 'grafito' | 'aurora' | 'medianoche' | 'papel' | 'boceto' | 'cultura' | 'arcade' | 'historia' | 'musica' | 'ciencia' | 'naturaleza' | 'oceano' | 'cosmos' | 'cafe' | 'cyberpunk';
+type ThemeCategory = 'Clásicos' | 'Oscuros' | 'Creativos' | 'Temáticos';
+type ThemeOption = { id: ThemeName; name: string; description: string; colors: string[]; category: ThemeCategory; icon: string };
 
-const themeOptions: { id: ThemeName; name: string; description: string; colors: string[] }[] = [
-  { id: 'crema', name: 'Crema suave', description: 'Cálido y sereno', colors: ['#f7f5ef', '#ffffff', '#667eaa'] },
-  { id: 'lavanda', name: 'Lavanda', description: 'Tranquilo y delicado', colors: ['#f5f0fa', '#fffaff', '#9274b5'] },
-  { id: 'menta', name: 'Menta', description: 'Fresco y natural', colors: ['#eff7f2', '#fbfffc', '#588e79'] },
-  { id: 'cielo', name: 'Cielo', description: 'Ligero y luminoso', colors: ['#eef5fb', '#fbfdff', '#5d87b7'] },
-  { id: 'rosa', name: 'Rosa empolvado', description: 'Suave y acogedor', colors: ['#fbf1f3', '#fffafb', '#b7748a'] },
-  { id: 'obsidiana', name: 'Obsidiana', description: 'Negro profundo con acentos violetas', colors: ['#0b0d13', '#191b27', '#a78bfa'] },
-  { id: 'grafito', name: 'Grafito', description: 'Carbón, acero y plata', colors: ['#17191d', '#292d34', '#b4bdc9'] },
-  { id: 'aurora', name: 'Aurora', description: 'Degradados violeta, azul y cian', colors: ['#17142f', '#26345a', '#72d9ed'] },
-  { id: 'medianoche', name: 'Medianoche', description: 'Azul nocturno y luz celeste', colors: ['#0d1729', '#1a2d49', '#75b8ff'] },
-  { id: 'papel', name: 'Papel', description: 'Marfil, tinta y tonos tierra', colors: ['#f3eddf', '#fffaf0', '#9a714b'] },
-  { id: 'boceto', name: 'Boceto', description: 'Cuaderno y trazos dibujados a mano', colors: ['#f4efdf', '#fffaf0', '#526653'] },
+const themeOptions: ThemeOption[] = [
+  { id: 'crema', name: 'Crema suave', description: 'Cálido y sereno', colors: ['#f7f5ef', '#ffffff', '#667eaa'], category: 'Clásicos', icon: '☁️' },
+  { id: 'lavanda', name: 'Lavanda', description: 'Tranquilo y delicado', colors: ['#f5f0fa', '#fffaff', '#9274b5'], category: 'Clásicos', icon: '✿' },
+  { id: 'menta', name: 'Menta', description: 'Fresco y natural', colors: ['#eff7f2', '#fbfffc', '#588e79'], category: 'Clásicos', icon: '🌿' },
+  { id: 'cielo', name: 'Cielo', description: 'Ligero y luminoso', colors: ['#eef5fb', '#fbfdff', '#5d87b7'], category: 'Clásicos', icon: '☀️' },
+  { id: 'rosa', name: 'Rosa empolvado', description: 'Suave y acogedor', colors: ['#fbf1f3', '#fffafb', '#b7748a'], category: 'Clásicos', icon: '🌸' },
+  { id: 'obsidiana', name: 'Obsidiana', description: 'Negro profundo con acentos violetas', colors: ['#0b0d13', '#191b27', '#a78bfa'], category: 'Oscuros', icon: '🌑' },
+  { id: 'grafito', name: 'Grafito', description: 'Carbón, acero y plata', colors: ['#17191d', '#292d34', '#b4bdc9'], category: 'Oscuros', icon: '◼️' },
+  { id: 'aurora', name: 'Aurora', description: 'Degradados violeta, azul y cian', colors: ['#17142f', '#26345a', '#72d9ed'], category: 'Oscuros', icon: '🌌' },
+  { id: 'medianoche', name: 'Medianoche', description: 'Azul nocturno y luz celeste', colors: ['#0d1729', '#1a2d49', '#75b8ff'], category: 'Oscuros', icon: '🌙' },
+  { id: 'papel', name: 'Papel', description: 'Marfil, tinta y tonos tierra', colors: ['#f3eddf', '#fffaf0', '#9a714b'], category: 'Creativos', icon: '📜' },
+  { id: 'boceto', name: 'Boceto', description: 'Cuaderno y trazos dibujados a mano', colors: ['#f4efdf', '#fffaf0', '#526653'], category: 'Creativos', icon: '✏️' },
+  { id: 'cultura', name: 'Cultura general', description: 'Terracota, jade y papel editorial', colors: ['#f4eee5', '#fffaf2', '#a65f43'], category: 'Temáticos', icon: '🏛️' },
+  { id: 'arcade', name: 'Arcade', description: 'Neón violeta y energía gamer', colors: ['#100d24', '#211943', '#b79aff'], category: 'Temáticos', icon: '🎮' },
+  { id: 'historia', name: 'Historia', description: 'Pergamino, tinta y bronce antiguo', colors: ['#eee3ce', '#fff8e9', '#9a6738'], category: 'Temáticos', icon: '🏺' },
+  { id: 'musica', name: 'Música', description: 'Escenario oscuro con acentos magenta', colors: ['#1b1025', '#30203c', '#ed8bd0'], category: 'Temáticos', icon: '🎵' },
+  { id: 'ciencia', name: 'Ciencia', description: 'Laboratorio azul y luz cian', colors: ['#101e2b', '#1b3445', '#62d5d0'], category: 'Temáticos', icon: '🧪' },
+  { id: 'naturaleza', name: 'Naturaleza', description: 'Bosque, musgo y luz de mañana', colors: ['#e8f0e5', '#f8fff4', '#4e8060'], category: 'Temáticos', icon: '🌲' },
+  { id: 'oceano', name: 'Océano', description: 'Azules profundos y espuma marina', colors: ['#0c2533', '#174454', '#69d6d0'], category: 'Temáticos', icon: '🌊' },
+  { id: 'cosmos', name: 'Cosmos', description: 'Nebulosas, índigo y estrellas', colors: ['#11102a', '#25204b', '#c3a4ff'], category: 'Temáticos', icon: '🪐' },
+  { id: 'cafe', name: 'Café & lectura', description: 'Moka, crema y ambiente de biblioteca', colors: ['#eee4d8', '#fff9f0', '#8a6047'], category: 'Temáticos', icon: '☕' },
+  { id: 'cyberpunk', name: 'Cyberpunk', description: 'Negro, fucsia y cian eléctrico', colors: ['#100d19', '#24152d', '#ff63c3'], category: 'Temáticos', icon: '⚡' },
 ];
 const WORKSPACES_KEY = 'aura-clara-workspaces-v1';
 const LEGACY_STORAGE_KEY = 'aura-clara-study-map-v2';
@@ -116,7 +128,7 @@ function Dashboard() {
   const [tab, setTab] = useState<Tab>('Mapa');
   const [search, setSearch] = useState('');
   const [creatorOpen, setCreatorOpen] = useState(false);
-  const [themePickerOpen, setThemePickerOpen] = useState(false);
+  const [previewTheme, setPreviewTheme] = useState<ThemeName | null>(null);
   const [theme, setTheme] = useState<ThemeName>(() => {
     try { const saved = localStorage.getItem('aura-clara-theme'); return themeOptions.some((option) => option.id === saved) ? saved as ThemeName : 'crema'; } catch { return 'crema'; }
   });
@@ -450,7 +462,6 @@ function Dashboard() {
     setIsSpeaking(false); setIsPaused(false);
     setMobilePanel('none');
     setCurrentView('spaces');
-    setThemePickerOpen(false);
   }, []);
 
   const deleteWorkspace = useCallback((workspaceId: string) => {
@@ -521,7 +532,6 @@ function Dashboard() {
   }, [setNodes, titleDraft]);
 
   const chooseTab = (nextTab: Tab) => {
-    setThemePickerOpen(false);
     setMobilePanel('none');
     setTab(nextTab);
     if (nextTab === 'Mapa') setTimeout(() => fitView({ padding: 0.15, duration: 350 }), 50);
@@ -581,13 +591,16 @@ function Dashboard() {
   if (cloudEnabled && !cloudReady) return <div className="cloud-loading-screen"><div className="auth-spinner-wrap"><LoaderCircle className="auth-spinner" size={26}/></div><h2>Sincronizando tus espacios</h2><p>Estamos cargando tus mapas privados.</p></div>;
 
   return (
-    <div className={`app-shell ${currentView === 'study' ? 'app-shell-study-view' : ''} ${currentView === 'study' && tab === 'Mapa' ? 'app-shell-map-view' : ''} ${currentView === 'study' && tab === 'Memoria' ? 'app-shell-memory-view' : ''} ${currentView === 'study' && tab === 'Tutor' ? 'app-shell-tutor-view' : ''} ${currentView === 'study' && tab === 'Focus' ? 'app-shell-focus-view' : ''}`} data-theme={theme}>
+    <div className={`app-shell ${currentView === 'study' ? 'app-shell-study-view' : ''} ${currentView === 'study' && tab === 'Mapa' ? 'app-shell-map-view' : ''} ${currentView === 'study' && tab === 'Memoria' ? 'app-shell-memory-view' : ''} ${currentView === 'study' && tab === 'Tutor' ? 'app-shell-tutor-view' : ''} ${currentView === 'study' && tab === 'Focus' ? 'app-shell-focus-view' : ''}`} data-theme={previewTheme ?? theme}>
       {currentView === 'spaces' ? (
         <SpacesDashboard
           workspaces={workspaces}
           theme={theme}
           themeOptions={themeOptions}
           onThemeChange={applyTheme}
+          previewTheme={previewTheme}
+          onPreviewTheme={setPreviewTheme}
+          onCancelPreview={() => setPreviewTheme(null)}
           onCreate={() => setCreatorOpen(true)}
           onOpen={openWorkspace}
           onDelete={deleteWorkspace}
@@ -635,12 +648,9 @@ function Dashboard() {
             ))}
           </nav>
           <div className="header-actions">
-            <div className="theme-picker-wrap">
-              <button className={`quiet-button theme-trigger ${themePickerOpen ? 'theme-trigger-active' : ''}`} onClick={() => setThemePickerOpen((open) => !open)} aria-expanded={themePickerOpen}><Palette size={15} /> Temas</button>
-              {themePickerOpen && <div className="theme-picker-popover" role="dialog" aria-label="Temas de apariencia"><div className="theme-picker-heading"><strong>Un espacio a tu gusto</strong><span>Elige una paleta visual</span></div>{themeOptions.map((option) => <button className={`theme-choice ${theme === option.id ? 'theme-choice-active' : ''}`} key={option.id} onClick={() => { applyTheme(option.id); setThemePickerOpen(false); }}><span className="theme-swatches">{option.colors.map((color) => <i key={color} style={{ backgroundColor: color }} />)}</span><span className="theme-choice-copy"><strong>{option.name}</strong><small>{option.description}</small></span><span className="theme-choice-check">{theme === option.id ? '✓' : ''}</span></button>)}<p className="theme-picker-footnote">{cloudEnabled ? "La preferencia se sincroniza con tu cuenta." : "La preferencia se guarda en este navegador."}</p></div>}
-            </div>
+            <button className="quiet-button" onClick={returnToSpaces} title="Volver al panel para explorar temas"><Palette size={15} /> Tienda de temas</button>
             <button className="quiet-button" onClick={exportMap} disabled={!nodes.length}><Download size={15} /> Exportar JSON</button>
-            <button className="primary-button header-create-button" onClick={() => { setThemePickerOpen(false); setCreatorOpen(true); }}><Plus size={17} /> Crear mapa</button>
+            <button className="primary-button header-create-button" onClick={() => { setCreatorOpen(true); }}><Plus size={17} /> Crear mapa</button>
           </div>
         </div>
       </header>
@@ -826,8 +836,11 @@ function Dashboard() {
 type SpacesDashboardProps = {
   workspaces: StudyWorkspace[];
   theme: ThemeName;
-  themeOptions: { id: ThemeName; name: string; description: string; colors: string[] }[];
+  themeOptions: ThemeOption[];
   onThemeChange: (theme: ThemeName) => void;
+  previewTheme: ThemeName | null;
+  onPreviewTheme: (theme: ThemeName | null) => void;
+  onCancelPreview: () => void;
   onCreate: () => void;
   onOpen: (workspace: StudyWorkspace) => void;
   onDelete: (workspaceId: string) => void;
@@ -837,9 +850,13 @@ type SpacesDashboardProps = {
   onSignOut: () => void;
 };
 
-function SpacesDashboard({ workspaces, theme, themeOptions: themes, onThemeChange, onCreate, onOpen, onDelete, onReplayTutorial, cloudEnabled, userEmail, onSignOut }: SpacesDashboardProps) {
+function SpacesDashboard({ workspaces, theme, themeOptions: themes, onThemeChange, previewTheme, onPreviewTheme, onCancelPreview, onCreate, onOpen, onDelete, onReplayTutorial, cloudEnabled, userEmail, onSignOut }: SpacesDashboardProps) {
   const [query, setQuery] = useState('');
-  const [showThemes, setShowThemes] = useState(false);
+  const [marketplaceOpen, setMarketplaceOpen] = useState(false);
+  const [themeSearch, setThemeSearch] = useState('');
+  const [themeCategory, setThemeCategory] = useState<'Todos' | ThemeCategory>('Todos');
+  const categories: ('Todos' | ThemeCategory)[] = ['Todos', 'Clásicos', 'Oscuros', 'Creativos', 'Temáticos'];
+  const marketplaceThemes = themes.filter((item) => (themeCategory === 'Todos' || item.category === themeCategory) && `${item.name} ${item.description}`.toLocaleLowerCase('es').includes(themeSearch.trim().toLocaleLowerCase('es')));
   const filtered = useMemo(() => workspaces
     .filter((workspace) => `${workspace.title} ${workspace.sourceDocument}`.toLocaleLowerCase('es').includes(query.trim().toLocaleLowerCase('es')))
     .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()), [workspaces, query]);
@@ -852,15 +869,13 @@ function SpacesDashboard({ workspaces, theme, themeOptions: themes, onThemeChang
           <span className="brand-name">aura<span>clara</span><small>STUDY SPACE</small></span>
         </button>
         <div className="spaces-header-actions">
-          <button className="quiet-button" onClick={() => setShowThemes((value) => !value)} aria-expanded={showThemes}><Palette size={15} /> Apariencia</button>
+          <button className="quiet-button" onClick={() => { setMarketplaceOpen(true); }}><Palette size={15} /> Tienda de temas</button>
           <button className="quiet-button" onClick={onReplayTutorial}><CircleHelp size={15} /> Ver tutorial</button>
           {cloudEnabled && <span className="cloud-user-chip" title={userEmail}><UserRound size={14}/><span>{userEmail}</span></span>}
           {cloudEnabled && <button className="quiet-button" onClick={onSignOut} title="Cerrar sesión"><LogOut size={15}/> Salir</button>}
           <button className="primary-button" onClick={onCreate}><Plus size={16} /> Crear mapa</button>
         </div>
       </header>
-
-      {showThemes && <section className="spaces-theme-panel" aria-label="Seleccionar tema visual"><div><strong>Tu ambiente de estudio</strong><span>Elige una paleta que te resulte cómoda.</span></div><div className="spaces-theme-options">{themes.map((option) => <button key={option.id} className={`spaces-theme-option ${theme === option.id ? 'active' : ''}`} onClick={() => { onThemeChange(option.id); setShowThemes(false); }} title={option.description}><span>{option.colors.map((color) => <i key={color} style={{ background: color }} />)}</span><small>{option.name}</small>{theme === option.id && <CheckCircle2 size={14} />}</button>)}</div></section>}
 
       <main className="spaces-main">
         <section className="spaces-hero">
@@ -871,6 +886,13 @@ function SpacesDashboard({ workspaces, theme, themeOptions: themes, onThemeChang
             <div className="spaces-hero-meta"><span><span className="hero-meta-dot" /> {workspaces.length} {workspaces.length === 1 ? 'espacio creado' : 'espacios creados'}</span><span>{cloudEnabled ? <><Cloud size={14}/> Tus mapas se sincronizan en la nube</> : <><Layers3 size={14}/> Tu progreso se guarda en este navegador</>}</span></div>
           </div>
           <div className="spaces-hero-art" aria-hidden="true"><div className="hero-art-orbit orbit-a"/><div className="hero-art-orbit orbit-b"/><div className="hero-art-core"><BrainCircuit size={35}/></div><span className="hero-art-node node-a">✦</span><span className="hero-art-node node-b">●</span><span className="hero-art-node node-c">✧</span><span className="hero-art-label label-a">ideas</span><span className="hero-art-label label-b">conectar</span><span className="hero-art-label label-c">aprender</span></div>
+        </section>
+
+        <section className="theme-marketplace-promo">
+          <div className="theme-marketplace-promo-icon"><Palette size={22}/></div>
+          <div className="theme-marketplace-promo-copy"><span className="eyebrow">PERSONALIZA TU EXPERIENCIA</span><h2>Tu espacio, tu estilo.</h2><p>Explora 21 ambientes visuales, prueba cada tema y elige el que acompañe mejor tu forma de estudiar.</p></div>
+          <button className="primary-button" onClick={() => setMarketplaceOpen(true)}>Explorar tienda <ArrowUpRight size={15}/></button>
+          <div className="theme-promo-swatches" aria-hidden="true"><i/><i/><i/><i/><i/></div>
         </section>
 
         <section className="spaces-library-section">
@@ -898,6 +920,19 @@ function SpacesDashboard({ workspaces, theme, themeOptions: themes, onThemeChang
 
         <section className="spaces-tip"><span className="spaces-tip-icon"><Lightbulb size={17}/></span><div><strong>Una idea a la vez</strong><p>Puedes dedicar un espacio a cada asignatura y volver a ellos cuando quieras. Cada mapa conserva sus apuntes y progreso por separado.</p></div><button onClick={onReplayTutorial}>Cómo funciona <ArrowUpRight size={14}/></button></section>
       </main>
+      {marketplaceOpen && <div className="theme-marketplace-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) { setMarketplaceOpen(false); onCancelPreview(); } }}>
+        <section className="theme-marketplace-modal" role="dialog" aria-modal="true" aria-label="Tienda de temas Aura Clara">
+          <header className="theme-marketplace-header"><div><span className="eyebrow">AURA CLARA · MARKETPLACE</span><h2>Encuentra tu ambiente ideal</h2><p>21 temas visuales para personalizar tu espacio en computadora y teléfono.</p></div><button className="icon-button" onClick={() => { setMarketplaceOpen(false); onCancelPreview(); }} aria-label="Cerrar tienda"><X size={18}/></button></header>
+          {previewTheme && <div className="theme-preview-banner"><div><strong>Vista previa: {themes.find((item) => item.id === previewTheme)?.name}</strong><span>Estás viendo este tema temporalmente. Todavía no se ha guardado.</span></div><div><button className="secondary-button" onClick={onCancelPreview}>Volver al tema actual</button><button className="primary-button" onClick={() => { onThemeChange(previewTheme); onCancelPreview(); setMarketplaceOpen(false); }}>Aplicar tema</button></div></div>}
+          <div className="theme-marketplace-toolbar"><label className="theme-marketplace-search"><Search size={16}/><input value={themeSearch} onChange={(event) => setThemeSearch(event.target.value)} placeholder="Buscar temas…" aria-label="Buscar temas"/>{themeSearch && <button onClick={() => setThemeSearch('')} aria-label="Limpiar búsqueda"><X size={13}/></button>}</label><div className="theme-marketplace-categories">{categories.map((category) => <button key={category} className={themeCategory === category ? 'active' : ''} onClick={() => setThemeCategory(category)}>{category}</button>)}</div></div>
+          <div className="theme-marketplace-grid">{marketplaceThemes.map((item) => <article className={`market-theme-card ${theme === item.id ? 'is-current' : ''} ${previewTheme === item.id ? 'is-previewing' : ''}`} key={item.id}>
+            <div className={`market-theme-art market-art-${item.id}`} style={{ background: `linear-gradient(135deg, ${item.colors[0]}, ${item.colors[1]})` }}><div className="market-art-window"><div className="market-art-top"><i/><i/><i/></div><div className="market-art-lines"><b style={{ background: item.colors[2] }}/><span/><span/><div><i style={{ background: item.colors[2] }}/><i/><i/></div></div></div><span className="market-theme-icon">{item.icon}</span><span className="market-theme-swatches">{item.colors.map((color) => <i key={color} style={{ background: color }}/>)}</span></div>
+            <div className="market-theme-info"><div className="market-theme-title"><div><h3>{item.name}</h3><span>{item.category}</span></div>{theme === item.id && <span className="market-current-label">ACTUAL</span>}</div><p>{item.description}</p><div className="market-theme-actions"><button className="secondary-button" onClick={() => onPreviewTheme(item.id)}><Eye size={14}/>{previewTheme === item.id ? 'Vista activa' : 'Previsualizar'}</button>{theme === item.id ? <span className="market-applied"><CheckCircle2 size={14}/> Aplicado</span> : <span className="market-preview-hint">Vista antes de aplicar</span>}</div></div>
+          </article>)}</div>
+          {!marketplaceThemes.length && <div className="theme-marketplace-empty"><Search size={22}/><strong>No encontramos ese tema</strong><span>Prueba con otro nombre o categoría.</span></div>}
+          <footer className="theme-marketplace-footer"><span><CheckCircle2 size={14}/> Todos los temas están incluidos, sin compras ni suscripciones.</span><span>{cloudEnabled ? 'Tu tema se sincroniza con tu cuenta.' : 'Tu tema se guarda en este navegador.'}</span></footer>
+        </section>
+      </div>}
       <footer className="spaces-footer"><div><BrainCircuit size={14}/><strong>Aura Clara</strong><span>· Un espacio para aprender conectando ideas.</span></div><span>Creado con cariño <b>✳</b><i>Cesar Gabriel :)</i></span></footer>
     </div>
   );
