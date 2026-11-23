@@ -1953,8 +1953,11 @@ a { color: inherit; }
 .theme-marketplace-categories button { padding:7px 10px; border:1px solid var(--theme-border); border-radius:20px; color:var(--theme-muted); background:var(--theme-surface); font-size:9px; font-weight:700; }
 .theme-marketplace-categories button.active { color:var(--theme-on-accent,#fff); border-color:var(--theme-accent); background:var(--theme-accent); }
 .theme-marketplace-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; padding:3px 20px 18px; overflow:auto; overscroll-behavior:contain; }
-.market-theme-card { min-width:0; overflow:hidden; border:1px solid var(--theme-border); border-radius:14px; background:var(--theme-surface); transition:border-color .15s,transform .15s,box-shadow .15s; }
-.market-theme-card:hover { transform:translateY(-2px); box-shadow:0 9px 24px rgba(20,25,40,.09); }
+.market-theme-card { min-width:0; overflow:hidden; border:1px solid var(--theme-border); border-radius:14px; background:var(--theme-surface); transition:border-color .15s,transform .15s,box-shadow .15s; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.market-theme-card:hover { transform:translateY(-2px); border-color:var(--theme-accent); box-shadow:0 9px 24px rgba(20,25,40,.09); }
+.market-theme-card:focus-within { outline:2px solid var(--theme-accent); outline-offset:2px; }
+.market-theme-card[data-selectable="true"]:active { transform:scale(.99); }
+.market-selected-label { margin-left:auto; color:var(--theme-on-accent,#fff); background:var(--theme-accent); }
 .market-theme-card.is-current { border-color:var(--theme-accent); }
 .market-theme-card.is-previewing { outline:2px solid var(--theme-accent); outline-offset:1px; }
 .market-theme-art { position:relative; display:grid; place-items:center; height:112px; overflow:hidden; border-bottom:1px solid var(--theme-border); }
