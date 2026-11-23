@@ -4,6 +4,7 @@ import {
   ExternalLink, Eye, Headphones, Layers3, ListTree, Maximize2, Network, Plus, Search, Settings2,
   Target, X, ZoomIn, ZoomOut, RotateCcw, BrainCircuit, BookMarked, Info, Palette, Pencil, Check, Sparkles,
   LayoutGrid, Clock, ArrowUpRight, GraduationCap, FileText, ChevronLeft, ChevronRight, Lightbulb, LogOut, Cloud, LoaderCircle, UserRound, Timer,
+  CalendarDays, TrendingUp, BookOpenCheck,
 } from 'lucide-react';
 import {
   Background, BackgroundVariant, Controls, MiniMap, Panel, ReactFlow, ReactFlowProvider,
@@ -441,7 +442,7 @@ function Dashboard() {
     setToast(`Mapa «${mapFile.title}» importado correctamente.`);
   }, [fitView, setEdges, setNodes]);
 
-  const openWorkspace = useCallback((workspace: StudyWorkspace) => {
+  const openWorkspace = useCallback((workspace: StudyWorkspace, initialTab: Tab = 'Mapa') => {
     setCurrentWorkspaceId(workspace.id);
     setMobilePanel('none');
     setTitle(workspace.title);
@@ -451,7 +452,7 @@ function Dashboard() {
     setEdges(workspace.edges);
     setSourceDocument(workspace.sourceDocument ?? '');
     setSelectedNodeId(workspace.nodes.find((node) => node.data.kind === 'root')?.id ?? workspace.nodes[0]?.id ?? '');
-    setTab('Mapa');
+    setTab(initialTab);
     setCurrentView('study');
     setReviewIndex(0); setReviewChoice(null); setReviewChecked(false); setReviewScore(0);
     window.setTimeout(() => fitView({ padding: 0.18, duration: 500 }), 100);
@@ -842,7 +843,7 @@ type SpacesDashboardProps = {
   onPreviewTheme: (theme: ThemeName | null) => void;
   onCancelPreview: () => void;
   onCreate: () => void;
-  onOpen: (workspace: StudyWorkspace) => void;
+  onOpen: (workspace: StudyWorkspace, tab?: Tab) => void;
   onDelete: (workspaceId: string) => void;
   onReplayTutorial: () => void;
   cloudEnabled: boolean;
@@ -855,7 +856,58 @@ function SpacesDashboard({ workspaces, theme, themeOptions: themes, onThemeChang
   const [marketplaceOpen, setMarketplaceOpen] = useState(false);
   const [themeSearch, setThemeSearch] = useState('');
   const [themeCategory, setThemeCategory] = useState<'Todos' | ThemeCategory>('Todos');
+  const [dailyGoal, setDailyGoal] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem('aura-clara-daily-focus-goal'));
+      return [25, 50, 75, 100].includes(saved) ? saved : 50;
+    } catch { return 50; }
+  });
   const categories: ('Todos' | ThemeCategory)[] = ['Todos', 'Clásicos', 'Oscuros', 'Creativos', 'Temáticos'];
+  const now = new Date();
+  const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const greeting = now.getHours() < 12 ? 'Buenos días' : now.getHours() < 19 ? 'Buenas tardes' : 'Buenas noches';
+  const dateLabel = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long' }).format(now);
+  const allFocusSessions = workspaces.flatMap((workspace) => workspace.focusSessions ?? []);
+  const allFlashcards = workspaces.flatMap((workspace) => (workspace.flashcards ?? []).map((card) => ({ ...card, workspaceId: workspace.id })));
+  const allConcepts = workspaces.flatMap((workspace) => workspace.nodes.filter((node) => node.data.kind === 'concept'));
+  const completedConcepts = allConcepts.filter((node) => node.data.completed).length;
+  const conceptsPercent = allConcepts.length ? Math.round((completedConcepts / allConcepts.length) * 100) : 0;
+  const dueCards = allFlashcards.filter((card) => {
+    const due = new Date(card.dueAt).getTime();
+    return Number.isFinite(due) && due <= now.getTime();
+  });
+  const todayFocusMinutes = allFocusSessions.reduce((total, session) => {
+    const date = new Date(session.completedAt);
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    return key === todayKey ? total + session.durationMinutes : total;
+  }, 0);
+  const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+  const weeklyActivity = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + index);
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    const minutes = allFocusSessions.reduce((total, session) => {
+      const completed = new Date(session.completedAt);
+      const sessionKey = `${completed.getFullYear()}-${String(completed.getMonth() + 1).padStart(2, '0')}-${String(completed.getDate()).padStart(2, '0')}`;
+      return sessionKey === key ? total + session.durationMinutes : total;
+    }, 0);
+    return { key, day: new Intl.DateTimeFormat('es', { weekday: 'short' }).format(date).replace('.', ''), date: date.getDate(), minutes };
+  });
+  const weekFocusMinutes = weeklyActivity.reduce((total, day) => total + day.minutes, 0);
+  const maxDayMinutes = Math.max(25, ...weeklyActivity.map((day) => day.minutes));
+  const dueByWorkspace = workspaces.map((workspace) => ({ workspace, count: dueCards.filter((card) => card.workspaceId === workspace.id).length }))
+    .sort((a, b) => b.count - a.count || new Date(b.workspace.updatedAt).getTime() - new Date(a.workspace.updatedAt).getTime());
+  const reviewTarget = dueByWorkspace.find((item) => item.count > 0);
+  const incompleteTarget = [...workspaces].map((workspace) => ({
+    workspace,
+    count: workspace.nodes.filter((node) => node.data.kind === 'concept' && !node.data.completed).length,
+  })).sort((a, b) => b.count - a.count || new Date(b.workspace.updatedAt).getTime() - new Date(a.workspace.updatedAt).getTime()).find((item) => item.count > 0);
+  const latestWorkspace = [...workspaces].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())[0];
+  const nextWorkspace = reviewTarget?.workspace ?? incompleteTarget?.workspace ?? latestWorkspace;
+  const nextTab: Tab = reviewTarget ? 'Memoria' : 'Mapa';
+  const nextActionTitle = reviewTarget ? `Tienes ${dueCards.length} ${dueCards.length === 1 ? 'tarjeta por repasar' : 'tarjetas por repasar'}` : incompleteTarget ? 'Continúa donde puedes avanzar' : latestWorkspace ? 'Vuelve a uno de tus espacios' : 'Tu próximo gran tema empieza aquí';
+  const nextActionDescription = reviewTarget ? `«${reviewTarget.workspace.title}» reúne ${reviewTarget.count} ${reviewTarget.count === 1 ? 'tarjeta pendiente' : 'tarjetas pendientes'}. Empieza por ese espacio y avanza con Aura Memory.` : incompleteTarget ? `«${incompleteTarget.workspace.title}» todavía tiene ${incompleteTarget.count} ${incompleteTarget.count === 1 ? 'concepto pendiente' : 'conceptos pendientes'}. Retoma el mapa y avanza a tu ritmo.` : latestWorkspace ? `Tu espacio más reciente es «${latestWorkspace.title}». Puedes retomarlo o crear algo nuevo.` : 'Crea tu primer mapa mental y transforma tus apuntes en conexiones que puedas recordar.';
+  const nextActionLabel = reviewTarget ? 'Comenzar repaso' : incompleteTarget || latestWorkspace ? 'Continuar estudiando' : 'Crear mi primer mapa';
+  const greetingDate = dateLabel.charAt(0).toLocaleUpperCase('es') + dateLabel.slice(1);
   const marketplaceThemes = themes.filter((item) => (themeCategory === 'Todos' || item.category === themeCategory) && `${item.name} ${item.description}`.toLocaleLowerCase('es').includes(themeSearch.trim().toLocaleLowerCase('es')));
   const filtered = useMemo(() => workspaces
     .filter((workspace) => `${workspace.title} ${workspace.sourceDocument}`.toLocaleLowerCase('es').includes(query.trim().toLocaleLowerCase('es')))
@@ -886,6 +938,52 @@ function SpacesDashboard({ workspaces, theme, themeOptions: themes, onThemeChang
             <div className="spaces-hero-meta"><span><span className="hero-meta-dot" /> {workspaces.length} {workspaces.length === 1 ? 'espacio creado' : 'espacios creados'}</span><span>{cloudEnabled ? <><Cloud size={14}/> Tus mapas se sincronizan en la nube</> : <><Layers3 size={14}/> Tu progreso se guarda en este navegador</>}</span></div>
           </div>
           <div className="spaces-hero-art" aria-hidden="true"><div className="hero-art-orbit orbit-a"/><div className="hero-art-orbit orbit-b"/><div className="hero-art-core"><BrainCircuit size={35}/></div><span className="hero-art-node node-a">✦</span><span className="hero-art-node node-b">●</span><span className="hero-art-node node-c">✧</span><span className="hero-art-label label-a">ideas</span><span className="hero-art-label label-b">conectar</span><span className="hero-art-label label-c">aprender</span></div>
+        </section>
+
+        <section className="aura-command-center" aria-label="Tu centro de mando de estudio">
+          <div className="aura-command-topline">
+            <div><span className="eyebrow"><CalendarDays size={13}/> {greetingDate}</span><h2>{greeting}. <em>Vamos paso a paso.</em></h2><p>Este es tu panorama de aprendizaje y el siguiente movimiento recomendado.</p></div>
+            <span className="aura-command-live"><i/> PANEL PERSONAL</span>
+          </div>
+          <div className="aura-command-grid">
+            <article className="aura-next-action-card">
+              <div className="aura-next-action-glow" aria-hidden="true"/>
+              <div className="aura-next-action-content">
+                <span className="aura-card-overline"><Sparkles size={13}/> TU SIGUIENTE MOVIMIENTO</span>
+                <h3>{nextActionTitle}</h3>
+                <p>{nextActionDescription}</p>
+                <button className="aura-next-action-button" onClick={() => nextWorkspace ? onOpen(nextWorkspace, nextTab) : onCreate()}>{nextActionLabel}<ArrowUpRight size={16}/></button>
+              </div>
+              <div className="aura-next-action-orbit" aria-hidden="true"><div className="aura-orbit-ring aura-ring-one"/><div className="aura-orbit-ring aura-ring-two"/><span><Target size={27}/></span><i className="aura-orbit-dot dot-a"/><i className="aura-orbit-dot dot-b"/><i className="aura-orbit-dot dot-c"/></div>
+            </article>
+            <article className="aura-daily-focus-card">
+              <div className="aura-panel-heading"><div><span className="aura-card-overline">TU OBJETIVO DE HOY</span><h3>Tiempo de enfoque</h3></div><span className="aura-panel-icon"><Timer size={17}/></span></div>
+              <div className="aura-focus-goal-main">
+                <div className="aura-focus-ring" style={{ '--focus-progress': `${Math.min(100, Math.round(todayFocusMinutes / dailyGoal * 100))}%` } as React.CSSProperties}>
+                  <div><strong>{todayFocusMinutes}</strong><span>de {dailyGoal} min</span></div>
+                </div>
+                <div className="aura-focus-goal-copy"><strong>{todayFocusMinutes >= dailyGoal ? '¡Objetivo alcanzado!' : todayFocusMinutes ? 'Vas construyendo ritmo' : 'Tu primera sesión cuenta'}</strong><span>{todayFocusMinutes >= dailyGoal ? 'Hoy ya cumpliste tu meta de enfoque.' : `Te faltan ${Math.max(0, dailyGoal - todayFocusMinutes)} minutos para tu meta.`}</span></div>
+              </div>
+              <div className="aura-goal-options" aria-label="Cambiar objetivo diario">
+                {[25, 50, 75, 100].map((goal) => <button key={goal} className={dailyGoal === goal ? 'active' : ''} onClick={() => { setDailyGoal(goal); try { localStorage.setItem('aura-clara-daily-focus-goal', String(goal)); } catch { /* El objetivo sigue vigente durante esta sesión. */ } }} aria-pressed={dailyGoal === goal}>{goal} min</button>)}
+              </div>
+              <span className="aura-goal-footnote">La meta se guarda en este navegador.</span>
+            </article>
+          </div>
+
+          <div className="aura-insight-grid">
+            <article className="aura-insight-card insight-focus"><span className="aura-insight-icon"><Clock size={17}/></span><div><span>ENFOQUE · 7 DÍAS</span><strong>{weekFocusMinutes}<small> min</small></strong><p>Tiempo registrado en Aura Focus</p></div><TrendingUp size={19} className="aura-insight-decoration"/></article>
+            <article className="aura-insight-card insight-memory"><span className="aura-insight-icon"><BookOpenCheck size={17}/></span><div><span>MEMORIA · HOY</span><strong>{dueCards.length}</strong><p>{dueCards.length === 1 ? 'tarjeta pendiente' : 'tarjetas pendientes'}</p></div><span className="aura-insight-pulse"/></article>
+            <article className="aura-insight-card insight-concepts"><span className="aura-insight-icon"><Target size={17}/></span><div><span>CONCEPTOS DOMINADOS</span><strong>{completedConcepts}<small> / {allConcepts.length}</small></strong><p>{conceptsPercent}% de avance en tus mapas</p></div><div className="aura-insight-mini-track"><i style={{ width: `${conceptsPercent}%` }}/></div></article>
+            <article className="aura-insight-card insight-spaces"><span className="aura-insight-icon"><Layers3 size={17}/></span><div><span>TU BIBLIOTECA</span><strong>{workspaces.length}</strong><p>{workspaces.length === 1 ? 'espacio de estudio' : 'espacios de estudio'}</p></div><span className="aura-insight-stack"><i/><i/><i/></span></article>
+          </div>
+
+          <section className="aura-weekly-panel">
+            <div className="aura-weekly-heading"><div><span className="aura-card-overline"><TrendingUp size={13}/> TU RITMO RECIENTE</span><h3>Una semana de pequeños avances.</h3><p>Minutos de enfoque completados en los últimos siete días.</p></div><div className="aura-weekly-total"><strong>{weekFocusMinutes}</strong><span>min esta semana</span></div></div>
+            <div className="aura-weekly-chart" role="img" aria-label={`Actividad de enfoque: ${weeklyActivity.map((day) => `${day.day} ${day.date}: ${day.minutes} minutos`).join(', ')}`}>
+              {weeklyActivity.map((day, index) => <div className={`aura-weekly-day ${index === 6 ? 'is-today' : ''}`} key={day.key} title={`${day.day} ${day.date}: ${day.minutes} min`}><div className="aura-weekly-bar-area"><span className="aura-weekly-value">{day.minutes > 0 ? `${day.minutes}m` : ''}</span><i style={{ height: `${day.minutes ? Math.max(9, day.minutes / maxDayMinutes * 100) : 3}%` }}/></div><span className="aura-weekly-label">{day.day}</span><small>{day.date}</small></div>)}
+            </div>
+          </section>
         </section>
 
         <section className="theme-marketplace-promo">
